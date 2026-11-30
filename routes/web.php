@@ -9,3 +9,5 @@ Route::get('/', function () {
 });
 
 Route::get('/tickets', [TicketController::class, 'index']);
+
+Route::get('/profil-pelapor', [TicketController::class, 'profil']);

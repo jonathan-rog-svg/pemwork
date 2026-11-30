@@ -13,4 +13,19 @@ class TicketController extends Controller
 
         return view('tickets.index', compact('tickets'));
     }
+    public function profil()
+    {
+     $pelapor = [
+        'nama' => 'Jonathan Resdian Akbar',
+        'program_studi' => 'Teknik Informatika',
+    ];
+
+    $jenisMasalah = [
+        'Komputer tidak dapat dinyalakan',
+        'Koneksi internet bermasalah',
+        'Aplikasi tidak dapat dibuka',
+    ];
+
+    return view('profil-pelapor', compact('pelapor', 'jenisMasalah'));
+    }
 }
