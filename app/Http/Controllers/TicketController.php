@@ -4,24 +4,24 @@ namespace App\Http\Controllers;
 
 use App\Models\Category;
 use App\Models\Ticket;
-use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class TicketController extends Controller
 {
     public function index(Request $request)
     {
-        $validated = $request->validate([
+        $filters = $request->validate([
             'q' => ['nullable', 'string', 'max:120'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
         ]);
 
-        $q = $validated['q'] ?? null;
-        $categoryId = $validated['category_id'] ?? null;
+        $q = trim($filters['q'] ?? '');
+        $categoryId = $filters['category_id'] ?? null;
 
-        $baseQuery = Ticket::query()
-            ->when($q, fn ($query) => $query->where('title', 'like', "%{$q}%"))
-            ->when($categoryId, fn ($query) => $query->where('category_id', $categoryId));
+        $baseQuery = $request->user()->tickets()
+            ->when($q !== '', fn ($query) => $query->where('title', 'like', '%' . $q . '%'))
+            ->when($categoryId, fn ($query, $id) => $query->where('category_id', $id));
 
         $statusCountsRaw = (clone $baseQuery)
             ->selectRaw('status, COUNT(*) as total')
@@ -63,33 +63,28 @@ class TicketController extends Controller
         return view('tickets.create', compact('ticket', 'categories'));
     }
 
-    public function store(Request $request)
+    private function rules(bool $updating = false): array
     {
-        $data = $request->validate([
+        $rules = [
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'title' => ['required', 'string', 'min:5', 'max:120'],
             'description' => ['required', 'string', 'min:10', 'max:2000'],
             'priority' => ['required', 'in:low,medium,high'],
-        ], [
-            'category_id.required' => 'Kategori wajib dipilih.',
-            'category_id.integer' => 'Kategori tidak valid.',
-            'category_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
-            'title.required' => 'Judul tiket wajib diisi.',
-            'title.min' => 'Judul tiket minimal :min karakter.',
-            'title.max' => 'Judul tiket maksimal :max karakter.',
-            'description.required' => 'Deskripsi tiket wajib diisi.',
-            'description.min' => 'Deskripsi tiket minimal :min karakter.',
-            'description.max' => 'Deskripsi tiket maksimal :max karakter.',
-            'priority.required' => 'Prioritas wajib dipilih.',
-            'priority.in' => 'Prioritas harus bernilai low, medium, atau high.',
-        ]);
+        ];
 
-        $data['user_id'] = User::where('email', 'alya@example.test')
-            ->firstOrFail()
-            ->id;
+        if ($updating) {
+            $rules['status'] = ['required', 'in:open,in_progress,resolved'];
+        }
+
+        return $rules;
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate($this->rules());
         $data['status'] = 'open';
 
-        $ticket = Ticket::create($data);
+        $ticket = $request->user()->tickets()->create($data);
 
         return redirect()->route('tickets.show', $ticket)
             ->with('success', 'Tiket berhasil dibuat.');
@@ -97,6 +92,7 @@ class TicketController extends Controller
 
     public function show(Ticket $ticket)
     {
+        Gate::authorize('manage-ticket', $ticket);
         $ticket->load('category');
 
         return view('tickets.show', compact('ticket'));
@@ -104,6 +100,7 @@ class TicketController extends Controller
 
     public function edit(Ticket $ticket)
     {
+        Gate::authorize('manage-ticket', $ticket);
         $categories = Category::orderBy('name')->get();
 
         return view('tickets.edit', compact('ticket', 'categories'));
@@ -111,29 +108,8 @@ class TicketController extends Controller
 
     public function update(Request $request, Ticket $ticket)
     {
-        $data = $request->validate([
-            'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'title' => ['required', 'string', 'min:5', 'max:120'],
-            'description' => ['required', 'string', 'min:10', 'max:2000'],
-            'priority' => ['required', 'in:low,medium,high'],
-            'status' => ['required', 'in:open,in_progress,resolved'],
-        ], [
-            'category_id.required' => 'Kategori wajib dipilih.',
-            'category_id.integer' => 'Kategori tidak valid.',
-            'category_id.exists' => 'Kategori yang dipilih tidak ditemukan.',
-            'title.required' => 'Judul tiket wajib diisi.',
-            'title.min' => 'Judul tiket minimal :min karakter.',
-            'title.max' => 'Judul tiket maksimal :max karakter.',
-            'description.required' => 'Deskripsi tiket wajib diisi.',
-            'description.min' => 'Deskripsi tiket minimal :min karakter.',
-            'description.max' => 'Deskripsi tiket maksimal :max karakter.',
-            'priority.required' => 'Prioritas wajib dipilih.',
-            'priority.in' => 'Prioritas harus bernilai low, medium, atau high.',
-            'status.required' => 'Status wajib dipilih.',
-            'status.in' => 'Status harus bernilai open, in_progress, atau resolved.',
-        ]);
-
-        $ticket->update($data);
+        Gate::authorize('manage-ticket', $ticket);
+        $ticket->update($request->validate($this->rules(true)));
 
         return redirect()->route('tickets.show', $ticket)
             ->with('success', 'Tiket diperbarui.');
@@ -141,6 +117,7 @@ class TicketController extends Controller
 
     public function destroy(Ticket $ticket)
     {
+        Gate::authorize('manage-ticket', $ticket);
         $ticket->delete();
 
         return redirect()->route('tickets.index')

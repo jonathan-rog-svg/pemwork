@@ -13,13 +13,15 @@
   </style>
 </head>
 <body>
-  <nav><a href="{{ route('tickets.index') }}">Daftar tiket</a></nav>
-  @if(session('success'))<p role="status">{{ session('success') }}</p>@endif
-  @if($errors->any())
-    <ul class="error" role="alert">
-      @foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach
-    </ul>
-  @endif
-  @yield('content')
+ <nav>
+    <a href="{{ route('tickets.index') }}">Daftar tiket</a>
+    @auth
+      <span>| Masuk sebagai {{ auth()->user()->name }}</span>
+      <form method="post" action="{{ route('logout') }}" style="display:inline">
+        @csrf
+        <button type="submit">Keluar</button>
+      </form>
+    @endauth
+  </nav>
 </body>
 </html>
