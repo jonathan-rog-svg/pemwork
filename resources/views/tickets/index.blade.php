@@ -1,11 +1,28 @@
 @extends('layouts.app')
 
+@php
+  $statusLabels = [
+      'open' => 'Open',
+      'in_progress' => 'In Progress',
+      'resolved' => 'Resolved',
+  ];
+@endphp
+
 @section('content')
   <h1>Daftar tiket</h1>
 
-<p><a href="{{ route('tickets.create') }}">Buat tiket baru</a></p>
-  
-<form method="get" action="{{ route('tickets.index') }}">
+  <p><a href="{{ route('tickets.create') }}">Buat tiket baru</a></p>
+
+  <p>
+    <strong>Ringkasan status:</strong>
+    <span>[Open: {{ $statusSummary['open'] }}]</span>
+    <span>[In Progress: {{ $statusSummary['in_progress'] }}]</span>
+    <span>[Resolved: {{ $statusSummary['resolved'] }}]</span>
+    <br>
+    <small>Catatan: Ringkasan menghitung seluruh data sesuai filter aktif (bukan hanya 5 baris halaman aktif).</small>
+  </p>
+
+  <form method="get" action="{{ route('tickets.index') }}">
     <label>
       Cari judul
       <input name="q" value="{{ $q }}" maxlength="120">
@@ -16,10 +33,7 @@
       <select name="category_id">
         <option value="">Semua kategori</option>
         @foreach($categories as $category)
-          <option
-            value="{{ $category->id }}"
-            @selected((string) $categoryId === (string) $category->id)
-          >
+          <option value="{{ $category->id }}" @selected((string)$categoryId === (string)$category->id)>
             {{ $category->name }}
           </option>
         @endforeach
@@ -30,7 +44,7 @@
   </form>
 
   @if($selectedCategory)
-    <p>Kategori terpilih: <strong>{{ $selectedCategory->name }}</strong></p>
+    <p>Filter kategori: <strong>{{ $selectedCategory->name }}</strong></p>
   @endif
 
   <table>
@@ -45,10 +59,14 @@
     <tbody>
       @forelse($tickets as $ticket)
         <tr>
-          <td><a href="{{ route('tickets.show', $ticket) }}">{{ $ticket->title }}</a></td>
-          <td>{{ $ticket->category->name }}</td>
+          <td>
+            <a href="{{ route('tickets.show', $ticket) }}">{{ $ticket->title }}</a>
+          </td>
+          <td>{{ $ticket->category?->name ?? '-' }}</td>
           <td>{{ $ticket->priority }}</td>
-          <td>{{ $ticket->status }}</td>
+          <td>
+            <span>[{{ $statusLabels[$ticket->status] ?? $ticket->status }}]</span>
+          </td>
         </tr>
       @empty
         <tr>
@@ -57,8 +75,6 @@
       @endforelse
     </tbody>
   </table>
-
-  <p>Jumlah hasil: {{ $tickets->total() }}</p>
 
   @if($tickets->previousPageUrl())
     <a href="{{ $tickets->previousPageUrl() }}">Sebelumnya</a>
