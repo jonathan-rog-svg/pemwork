@@ -2,30 +2,47 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
+use App\Models\Ticket;
+use Illuminate\Http\Request;
+
 class TicketController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $tickets = [
-            ['id' => 1, 'title' => 'Wi-Fi lab tidak tersambung'],
-            ['id' => 2, 'title' => 'Proyektor ruang belajar redup'],
-        ];
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:120'],
+            'category_id' => ['nullable', 'integer', 'exists:categories,id'],
+        ]);
 
-        return view('tickets.index', compact('tickets'));
+        $q = trim((string) ($validated['q'] ?? ''));
+        $categoryId = $validated['category_id'] ?? null;
+
+        $tickets = Ticket::with('category')
+            ->when($q !== '', fn ($query) => $query->where('title', 'like', '%'.$q.'%'))
+            ->when($categoryId !== null, fn ($query) => $query->where('category_id', $categoryId))
+            ->latest()
+            ->paginate(5)
+            ->withQueryString();
+
+        $categories = Category::orderBy('name')->get();
+        $selectedCategory = $categoryId !== null
+            ? $categories->firstWhere('id', (int) $categoryId)
+            : null;
+
+        return view('tickets.index', compact(
+            'tickets',
+            'q',
+            'categories',
+            'categoryId',
+            'selectedCategory'
+        ));
     }
-    public function profil()
+
+    public function show(Ticket $ticket)
     {
-     $pelapor = [
-        'nama' => 'Jonathan Resdian Akbar',
-        'program_studi' => 'Teknik Informatika',
-    ];
+        $ticket->load('category');
 
-    $jenisMasalah = [
-        'Komputer tidak dapat dinyalakan',
-        'Koneksi internet bermasalah',
-        'Aplikasi tidak dapat dibuka',
-    ];
-
-    return view('profil-pelapor', compact('pelapor', 'jenisMasalah'));
+        return view('tickets.show', compact('ticket'));
     }
 }
