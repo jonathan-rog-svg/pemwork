@@ -17,10 +17,19 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
     Route::resource('tickets', TicketController::class);
-
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', [AuthController::class, 'destroy'])->name('logout');
+    Route::resource('tickets', TicketController::class);
+    Route::view('/mvp', 'mvp.index')->name('mvp.index');
+Route::prefix('api')->name('api.')->group(function () {
+    Route::get('/tickets', [TicketApiController::class, 'index'])->name('tickets.index');
+    Route::post('/tickets', [TicketApiController::class, 'store'])->name('tickets.store');
+    Route::get('/tickets/{ticket}', [TicketApiController::class, 'show'])->name('tickets.show');
+    });
+});
     Route::prefix('api')->name('api.')->group(function () {
-        Route::get('/tickets', [TicketApiController::class, 'index'])->name('tickets.index');
-        Route::post('/tickets', [TicketApiController::class, 'store'])->name('tickets.store');
-        Route::get('/tickets/{ticket}', [TicketApiController::class, 'show'])->name('tickets.show');
+    Route::get('/tickets', [TicketApiController::class, 'index'])->name('tickets.index');
+    Route::post('/tickets', [TicketApiController::class, 'store'])->name('tickets.store');
+    Route::get('/tickets/{ticket}', [TicketApiController::class, 'show'])->name('tickets.show');
     });
 });
