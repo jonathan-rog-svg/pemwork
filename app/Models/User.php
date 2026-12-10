@@ -22,11 +22,19 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
-    protected function casts(): array
-    {
-        return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
-        ];
-    }
+   
+   
+protected function casts(): array
+{
+    return [
+        'email_verified_at' => 'datetime',
+        'password' => 'hashed',
+    ];
+}
+
+// Relasi User dengan Ticket
+public function tickets()
+{
+    return $this->hasMany(\App\Models\Ticket::class);
+}
 }
